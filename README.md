@@ -37,4 +37,5 @@ Use Jupyter Notebook, JupyterLab, VS Code, or Google Colab. If a notebook needs 
 - `notes` has a short note for each assignment file.
 - `scripts/check_notebooks.py` checks the notebook JSON files.
 - `scripts/check_solution_files.py` checks the reference answer files.
+- `scripts/run_solution_notebooks.py` runs all seven worked notebooks in fresh kernels. Install `nbclient` and `ipykernel`, then run `python scripts/run_solution_notebooks.py` from the repo root.
 - `scripts/check_repo_files.py` checks that the expected assignment files are present.
