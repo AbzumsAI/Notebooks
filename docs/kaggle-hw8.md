@@ -1,7 +1,5 @@
 ﻿# HW8 Kaggle notes
 
-`HW8.txt` points to the Kaggle data visualization course.
+The [original assignment](../HW8.txt) asks you to finish [Kaggle's Data Visualization course](https://www.kaggle.com/learn/data-visualization) and upload its certificate.
 
-For that assignment, students should finish the course exercise and upload the certificate requested by the instructor.
-
-I check the text file when the Kaggle link or assignment note changes.
+For practice without an account, use the [worked visualization notebook](../solutions/notebooks/hw8_practice.ipynb). It covers line and bar charts, a heatmap, a scatter plot, and a histogram. It does not replace the certificate.

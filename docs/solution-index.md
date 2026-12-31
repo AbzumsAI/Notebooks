@@ -1,13 +1,14 @@
-# Solution Index
+# Programming answers
 
-I added one tested Python answer and one notebook answer for each starter notebook from assignment 1 to assignment 7.
+| Homework | Handout | Script | Worked notebook |
+| --- | --- | --- | --- |
+| 1. Variables and expressions | [Handout](../HW1.ipynb) | [Script](../solutions/python/assignment1_solution.py) | [Notebook](../solutions/notebooks/assignment1_solution.ipynb) |
+| 2. Conditions and loops | [Handout](../HW2.ipynb) | [Script](../solutions/python/assignment2_solution.py) | [Notebook](../solutions/notebooks/assignment2_solution.ipynb) |
+| 3. Functions and exceptions | [Handout](../HW3.ipynb) | [Script](../solutions/python/assignment3_solution.py) | [Notebook](../solutions/notebooks/assignment3_solution.ipynb) |
+| 4. Tic-tac-toe | [Handout](../HW4%28Project1%29.ipynb) | [Script](../solutions/python/assignment4_solution.py) | [Notebook](../solutions/notebooks/assignment4_solution.ipynb) |
+| 5. Files and imports | [Handout](../HW5.ipynb) | [Script](../solutions/python/assignment5_solution.py) | [Notebook](../solutions/notebooks/assignment5_solution.ipynb) |
+| 6. Classes | [Handout](../HW6.ipynb) | [Script](../solutions/python/assignment6_solution.py) | [Notebook](../solutions/notebooks/assignment6_solution.ipynb) |
+| 7. Mastermind and APIs | [Handout](../HW7.ipynb) | [Script](../solutions/python/assignment7_solution.py) | [Notebook](../solutions/notebooks/assignment7_solution.ipynb) |
+| 8. Data visualization | [Kaggle task](../HW8.txt) |  | [Offline practice](../solutions/notebooks/hw8_practice.ipynb) |
 
-| Assignment | Python file | Notebook file |
-| --- | --- | --- |
-| Assignment 1 | `solutions/python/assignment1_solution.py` | `solutions/notebooks/assignment1_solution.ipynb` |
-| Assignment 2 | `solutions/python/assignment2_solution.py` | `solutions/notebooks/assignment2_solution.ipynb` |
-| Assignment 3 | `solutions/python/assignment3_solution.py` | `solutions/notebooks/assignment3_solution.ipynb` |
-| Assignment 4 | `solutions/python/assignment4_solution.py` | `solutions/notebooks/assignment4_solution.ipynb` |
-| Assignment 5 | `solutions/python/assignment5_solution.py` | `solutions/notebooks/assignment5_solution.ipynb` |
-| Assignment 6 | `solutions/python/assignment6_solution.py` | `solutions/notebooks/assignment6_solution.ipynb` |
-| Assignment 7 | `solutions/python/assignment7_solution.py` | `solutions/notebooks/assignment7_solution.ipynb` |
+Local Mastermind practice does not contact the course API. The offline visualization exercise is separate from Kaggle's certificate.

@@ -34,6 +34,7 @@ required = [
     "solutions/notebooks/assignment5_solution.ipynb",
     "solutions/notebooks/assignment6_solution.ipynb",
     "solutions/notebooks/assignment7_solution.ipynb",
+    "solutions/notebooks/hw8_practice.ipynb",
     "scripts/check_solution_files.py",
 ]
 
