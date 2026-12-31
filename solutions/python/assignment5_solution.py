@@ -3,9 +3,11 @@ from __future__ import annotations
 import csv
 import json
 import math
-import random
 from datetime import date
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from random import randint
+from tempfile import TemporaryDirectory
 
 
 def write_sample_text(folder: Path) -> Path:
@@ -23,7 +25,6 @@ def write_people_csv(folder: Path) -> Path:
     rows = [
         {"Name": "Alice", "Age": 30, "Occupation": "Engineer"},
         {"Name": "Bob", "Age": 25, "Occupation": "Designer"},
-        {"Name": "Charlie", "Age": 35, "Occupation": "Teacher"},
     ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["Name", "Age", "Occupation"])
@@ -39,7 +40,7 @@ def read_people_csv(path: Path) -> list[dict[str, str]]:
 
 def write_config(folder: Path) -> Path:
     path = folder / "config.json"
-    config = {"theme": "light", "language": "Python", "version": 1}
+    config = {"name": "Test", "value": 42}
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
     return path
 
@@ -64,13 +65,20 @@ def square_root_of_sixteen() -> float:
     return math.sqrt(16)
 
 
-def random_between_one_and_ten(seed: int = 7) -> int:
-    generator = random.Random(seed)
-    return generator.randint(1, 10)
+def random_between_one_and_ten() -> int:
+    return randint(1, 10)
 
 
-def greet(name: str) -> str:
-    return f"Hello, {name}!"
+def module_example(folder: Path, name: str) -> str:
+    path = folder / "mymodule.py"
+    path.write_text('def greet(name):\n    return f"Hello, {name}!"\n', encoding="utf-8")
+    # Load this exact file without changing the notebook's module search path.
+    spec = spec_from_file_location("mymodule", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("Could not load mymodule.py")
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.greet(name)
 
 
 def today_iso() -> str:
@@ -90,10 +98,12 @@ def demo(folder: Path) -> dict[str, object]:
         "evens": evens(),
         "sqrt": square_root_of_sixteen(),
         "random": random_between_one_and_ten(),
-        "greeting": greet("Ali"),
+        "greeting": module_example(folder, "Alice"),
         "date": today_iso(),
     }
 
 
 if __name__ == "__main__":
-    print("Run demo with a folder path from another script.")
+    with TemporaryDirectory() as folder:
+        for item, value in demo(Path(folder)).items():
+            print(f"{item}: {value}")

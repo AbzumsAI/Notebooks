@@ -22,7 +22,7 @@ def render_board(board: list[str]) -> str:
 
 
 def choose_players(first_symbol: str) -> tuple[str, str]:
-    symbol = first_symbol.upper()
+    symbol = first_symbol.strip().upper()
     if symbol not in {"X", "O"}:
         raise ValueError("Choose X or O")
     return symbol, "O" if symbol == "X" else "X"
@@ -67,7 +67,39 @@ def play_turns(moves: list[int], first_symbol: str = "X") -> dict[str, object]:
     return {"winner": winner(board), "board": board, "tie": is_tie(board)}
 
 
+def run_game(read=input, write=print) -> str | None:
+    board = new_board()
+    try:
+        while True:
+            try:
+                current, _ = choose_players(read("Player 1, choose X or O: "))
+                break
+            except ValueError as exc:
+                write(str(exc))
+
+        write("Positions: 1 2 3 on top, 4 5 6 in the middle, 7 8 9 at the bottom.")
+        write(render_board(board))
+        while True:
+            try:
+                position = int(read(f"{current}, choose an open position from 1 to 9: "))
+            except ValueError:
+                write("Enter a number from 1 to 9.")
+                continue
+            if not make_move(board, position, current):
+                write("That position is out of range or already taken.")
+                continue
+            write(render_board(board))
+            if winner(board):
+                write(f"Winner: {current}")
+                return current
+            if is_tie(board):
+                write("The game is a draw.")
+                return None
+            current = switch_player(current)
+    except (EOFError, KeyboardInterrupt):
+        write("Game ended.")
+        return None
+
+
 if __name__ == "__main__":
-    result = play_turns([1, 4, 2, 5, 3])
-    print(render_board(result["board"]))
-    print(f"Winner: {result['winner']}")
+    run_game()
