@@ -4,7 +4,11 @@ from pathlib import Path
 from datetime import date
 import importlib.util
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from itertools import permutations
 import json
+import os
+import subprocess
+import sys
 import tempfile
 from threading import Thread
 from urllib import request
@@ -187,6 +191,16 @@ def check_assignment_seven() -> None:
     ]
     assert output[0] == "Use each digit only once." and output[-1] == "You solved it."
     assert not module.run_game(client, sample_input("quit"), output.append)
+    for response in ({"correct": True}, {"black": True, "white": 1}, {"black": 2, "white": 3}):
+        bad_client = module.MastermindClient(post=lambda url, data: response if data else {"game_id": "test"})
+        output = []
+        try:
+            module.run_game(bad_client, sample_input("1234"), output.append)
+        except module.MastermindAPIError as exc:
+            assert "black and white" in str(exc)
+            assert "You solved it." not in output
+        else:
+            raise AssertionError("Invalid feedback was accepted")
     with patch.object(request, "urlopen", return_value=BytesIO(b'{"game_id": "practice"}')) as send:
         assert module.default_post("https://example.test/game", {}) == {"game_id": "practice"}
         req = send.call_args.args[0]
@@ -203,8 +217,13 @@ def check_mastermind_http() -> None:
             size = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(size)) if size else {}
             requests.append((self.path, payload))
-            reply = json.dumps(play(self.path, payload)).encode("utf-8")
-            self.send_response(200)
+            if self.path == "/unavailable/guess":
+                status, reply = 503, b"Try again later"
+            elif self.path == "/html/guess":
+                status, reply = 200, b"<html>Server maintenance</html>"
+            else:
+                status, reply = 200, json.dumps(play(self.path, payload)).encode("utf-8")
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(reply)))
             self.end_headers()
@@ -217,16 +236,53 @@ def check_mastermind_http() -> None:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            client = module.MastermindClient(f"http://127.0.0.1:{server.server_port}")
-            assert module.run_game(client, sample_input("1543", "1234"), lambda text: None)
+            url = f"http://127.0.0.1:{server.server_port}"
+            with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"}):
+                cli = subprocess.run(
+                    [sys.executable, str(SOLUTION_ROOT / "assignment7_solution.py"), "--live", "--base-url", url],
+                    input="1543\n1234\n", text=True, capture_output=True, timeout=15,
+                )
+                assert cli.returncode == 0 and "You solved it." in cli.stdout, cli.stderr
+                assert "Right digit and position: 1; right digit in another position: 2." in cli.stdout
+                assert requests == [
+                    ("/game", {}),
+                    ("/guess", {"game_id": "practice", "guess": "1543"}),
+                    ("/guess", {"game_id": "practice", "guess": "1234"}),
+                ]
+                play = module.offline_post("5643")
+                requests.clear()
+                check = subprocess.run(
+                    [sys.executable, str(ROOT / "scripts" / "check_mastermind_live.py"), "--base-url", url],
+                    text=True, capture_output=True, timeout=15,
+                )
+                assert check.returncode == 0 and "winning guess" in check.stdout, check.stderr
+                assert requests[0] == ("/game", {})
+                assert 3 <= len(requests) <= 7
+                assert requests[-1] == ("/guess", {"game_id": "practice", "guess": "5643"})
+                for endpoint, expected in (("/unavailable/guess", "HTTP 503"), ("/html/guess", "did not return JSON")):
+                    client = module.MastermindClient(url, guess_path=endpoint)
+                    client.start_game()
+                    try:
+                        client.send_guess("1234")
+                    except module.MastermindAPIError as exc:
+                        assert expected in str(exc)
+                    else:
+                        raise AssertionError("An invalid HTTP reply was accepted")
         finally:
             server.shutdown()
             thread.join()
-    assert requests == [
-        ("/game", {}),
-        ("/guess", {"game_id": "practice", "guess": "1543"}),
-        ("/guess", {"game_id": "practice", "guess": "1234"}),
-    ]
+
+
+def check_mastermind_all_codes() -> None:
+    module = load_module("assignment7_solution")
+    spec = importlib.util.spec_from_file_location("check_mastermind_live", ROOT / "scripts" / "check_mastermind_live.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load the Mastermind live check")
+    live_check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(live_check)
+    for digits in permutations(module.DIGITS, 4):
+        client = module.MastermindClient(post=module.offline_post("".join(digits)))
+        assert 1 <= live_check.check_game(client) <= 6
 
 
 def main() -> int:
@@ -242,7 +298,8 @@ def main() -> int:
     for check in checks:
         check()
     check_mastermind_http()
-    print(f"Checked {len(checks)} solution groups and the local Mastermind HTTP exchange")
+    check_mastermind_all_codes()
+    print(f"Checked {len(checks)} solution groups, local Mastermind HTTP, and all 360 secret codes")
     return 0
 
 

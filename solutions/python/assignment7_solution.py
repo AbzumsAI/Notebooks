@@ -4,7 +4,7 @@ import argparse
 import json
 from random import sample
 from typing import Callable, Any
-from urllib import error, request
+from urllib import error, parse, request
 
 JsonData = dict[str, Any]
 PostFunc = Callable[[str, JsonData], JsonData]
@@ -12,14 +12,29 @@ DIGITS = "123456"
 COURSE_URL = "https://mastermind.darkube.app"
 
 
+class MastermindAPIError(RuntimeError):
+    pass
+
+
 def default_post(url: str, payload: JsonData) -> JsonData:
     data = json.dumps(payload).encode("utf-8") if payload else None
     headers = {"Content-Type": "application/json"} if payload else {}
     req = request.Request(url, data=data, headers=headers, method="POST")
-    with request.urlopen(req, timeout=10) as response:
-        result = json.load(response)
+    path = parse.urlsplit(url).path
+    try:
+        with request.urlopen(req, timeout=10) as response:
+            result = json.load(response)
+    except error.HTTPError as exc:
+        exc.close()
+        raise MastermindAPIError(f"POST {path} returned HTTP {exc.code}.") from exc
+    except OSError as exc:
+        if isinstance(getattr(exc, "reason", exc), TimeoutError):
+            raise MastermindAPIError(f"POST {path} timed out. Check the API address and network.") from exc
+        raise MastermindAPIError(f"Could not reach the Mastermind API for POST {path}.") from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise MastermindAPIError(f"POST {path} did not return JSON.") from exc
     if not isinstance(result, dict):
-        raise ValueError("Expected an object in the API response")
+        raise MastermindAPIError(f"POST {path} did not return a JSON object.")
     return result
 
 
@@ -33,10 +48,11 @@ class MastermindClient:
         self.game_id: str | None = None
 
     def start_game(self) -> str:
+        self.game_id = None
         data = self.post(f"{self.base_url}/game", {})
         game_id = data.get("game_id")
         if not isinstance(game_id, str) or not game_id.strip():
-            raise ValueError("API response did not include a game id")
+            raise MastermindAPIError("The game response did not include a game ID.")
         self.game_id = game_id
         return game_id
 
@@ -60,6 +76,13 @@ def validate_guess(raw_value: str) -> str:
 def feedback(secret: str, guess: str) -> tuple[int, int]:
     exact = sum(left == right for left, right in zip(secret, guess, strict=True))
     return exact, len(set(secret) & set(guess)) - exact
+
+
+def read_feedback(result: JsonData) -> tuple[int, int]:
+    exact, misplaced = result.get("black"), result.get("white")
+    if type(exact) is not int or type(misplaced) is not int or not (0 <= exact <= 4 and 0 <= misplaced <= 4 - exact):
+        raise MastermindAPIError("The guess response needs valid black and white counts.")
+    return exact, misplaced
 
 
 def offline_post(secret: str | None = None) -> PostFunc:
@@ -98,13 +121,9 @@ def prompt_guess(read=input, write=print) -> str | None:
 def run_game(client: MastermindClient, read=input, write=print) -> bool:
     client.start_game()
     while (guess := prompt_guess(read, write)) is not None:
-        result = client.send_guess(guess)
-        exact, misplaced = result.get("black"), result.get("white")
-        if isinstance(exact, int) and isinstance(misplaced, int):
-            write(f"Right digit and position: {exact}; right digit in another position: {misplaced}.")
-        else:
-            write(json.dumps(result, ensure_ascii=False))
-        if result.get("status") == "won" or result.get("correct") is True or exact == 4:
+        exact, misplaced = read_feedback(client.send_guess(guess))
+        write(f"Right digit and position: {exact}; right digit in another position: {misplaced}.")
+        if exact == 4:
             write("You solved it.")
             return True
     write("Game ended.")
@@ -124,7 +143,7 @@ def main() -> int:
         client = MastermindClient(post=offline_post())
     try:
         run_game(client)
-    except (error.URLError, TimeoutError, ValueError) as exc:
+    except (MastermindAPIError, ValueError) as exc:
         print(f"Could not continue the game: {exc}")
         return 1
     return 0
