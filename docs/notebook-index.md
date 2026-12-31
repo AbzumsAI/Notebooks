@@ -11,7 +11,7 @@ I use this table to see the size of each notebook before opening it.
 | HW5.ipynb | 25 | 10 | 15 |
 | HW6.ipynb | 18 | 7 | 11 |
 | HW7.ipynb | 7 | 0 | 7 |
-| masterclasses/numpy-masterclass.ipynb | 83 | 49 | 34 |
+| masterclasses/numpy-masterclass.ipynb | 83 | 48 | 35 |
 | masterclasses/pandas-masterclass.ipynb | 125 | 88 | 37 |
 | projects/clinic-appointment-guide.ipynb | 4 | 0 | 4 |
 | sessions/python/session-02-variables.ipynb | 83 | 40 | 43 |
@@ -24,5 +24,8 @@ I use this table to see the size of each notebook before opening it.
 | solutions/notebooks/assignment5_solution.ipynb | 3 | 2 | 1 |
 | solutions/notebooks/assignment6_solution.ipynb | 3 | 2 | 1 |
 | solutions/notebooks/assignment7_solution.ipynb | 3 | 2 | 1 |
+| solutions/notebooks/hw8_practice.ipynb | 8 | 4 | 4 |
 
 HW8.txt is not a notebook. It points students to the Kaggle data visualization course.
+
+`Notebook1.ipynb` was a submission template, not a homework. Its instructions are in the [submission guide](../SUBMISSION.md) and the [student info notes](student-info.md).
