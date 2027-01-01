@@ -5,6 +5,7 @@ import json
 from random import sample
 from typing import Callable, Any
 from urllib import error, parse, request
+from uuid import uuid4
 
 JsonData = dict[str, Any]
 PostFunc = Callable[[str, JsonData], JsonData]
@@ -64,7 +65,9 @@ class MastermindClient:
         )
 
 
-def validate_guess(raw_value: str) -> str:
+def validate_guess(raw_value: object) -> str:
+    if not isinstance(raw_value, str):
+        raise ValueError("Enter four digits from 1 to 6.")
     guess = raw_value.strip()
     if len(guess) != 4 or any(digit not in DIGITS for digit in guess):
         raise ValueError("Enter four digits from 1 to 6.")
@@ -88,20 +91,28 @@ def read_feedback(result: JsonData) -> tuple[int, int]:
 def offline_post(secret: str | None = None) -> PostFunc:
     if secret is not None:
         secret = validate_guess(secret)
-    active_secret = None
+    games: dict[str, str] = {}
 
     def post(url: str, payload: JsonData) -> JsonData:
-        nonlocal active_secret
-        if url.endswith("/game") and not payload:
-            active_secret = secret or "".join(sample(DIGITS, 4))
-            return {"game_id": "practice"}
-        if not url.endswith("/guess") or active_secret is None or payload.get("game_id") != "practice":
-            raise ValueError("No matching local game")
+        path = parse.urlsplit(url).path
+        if path.endswith("/game") and not payload:
+            game_id = uuid4().hex
+            games[game_id] = secret or "".join(sample(DIGITS, 4))
+            return {"game_id": game_id}
+        if not path.endswith("/guess"):
+            raise MastermindAPIError("The local game only accepts game and guess requests.")
+        game_id = payload.get("game_id")
+        if not isinstance(game_id, str) or game_id not in games:
+            raise MastermindAPIError("No matching local game.")
         guess = validate_guess(payload.get("guess", ""))
-        exact, misplaced = feedback(active_secret, guess)
-        return {"black": exact, "white": misplaced, "status": "won" if exact == 4 else "playing"}
+        exact, misplaced = feedback(games[game_id], guess)
+        return {"black": exact, "white": misplaced}
 
     return post
+
+
+def local_client() -> MastermindClient:
+    return MastermindClient("http://mastermind.invalid", post=offline_post())
 
 
 def prompt_guess(read=input, write=print) -> str | None:
@@ -133,14 +144,16 @@ def run_game(client: MastermindClient, read=input, write=print) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Play the four-digit Mastermind assignment.")
     parser.add_argument("--live", action="store_true", help="Use the course API instead of local practice")
-    parser.add_argument("--base-url", default=COURSE_URL, help="API base URL in live mode")
+    parser.add_argument("--base-url", help="Play using a different API base URL")
     parser.add_argument("--guess-path", default="/guess", help="Guess endpoint path in live mode")
     args = parser.parse_args()
-    if args.live:
-        client = MastermindClient(args.base_url, guess_path=args.guess_path)
+    if args.live or args.base_url is not None:
+        client = MastermindClient(args.base_url or COURSE_URL, guess_path=args.guess_path)
     else:
-        print("Local practice mode.")
-        client = MastermindClient(post=offline_post())
+        if args.guess_path != "/guess":
+            parser.error("--guess-path requires --live or --base-url")
+        print("Local practice. No server is needed.")
+        client = local_client()
     try:
         run_game(client)
     except (MastermindAPIError, ValueError) as exc:

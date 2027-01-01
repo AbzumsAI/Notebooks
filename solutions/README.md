@@ -15,15 +15,16 @@ python solutions/python/assignment4_solution.py
 python solutions/python/assignment7_solution.py
 ```
 
-## Mastermind API
+## Mastermind offline
 
-The terminal game runs locally unless you pass `--live`. In live mode it starts a game with `POST /game`, then sends `game_id` and `guess` to `POST /guess`. The `black` count gives the digits in the right place, and `white` gives the right digits in other positions.
+The game and its checks run with Python alone. No server needs to be installed or started. The game chooses four different digits from 1 to 6. After each guess it tells you how many digits are in the right place and how many belong in a different place.
 
 ```powershell
-python solutions/python/assignment7_solution.py --live
-python scripts/check_mastermind_live.py
+python scripts/check_mastermind.py
 ```
 
-The check starts one game and uses the server's clues to finish it in at most six guesses. Both commands accept `--base-url` and `--guess-path` for a course server at a different address.
+The check plays one local game and solves it in at most six guesses. The main solution check tries all 360 possible codes.
 
-The [original course host](https://mastermind.darkube.app/docs/index.html) resolves to a private address, and the game request timed out from the test network. The terminal game and the live check passed against a local HTTP server.
+## Optional HTTP exercise
+
+The local game uses the same request fields and reply format as the course client. To exercise the HTTP code, run `python scripts/check_solution_files.py --http`. That test starts and closes its own temporary server. The game and the single-game check accept `--live` for the original course API or `--base-url` for a different server.

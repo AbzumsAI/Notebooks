@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from argparse import ArgumentParser
 from pathlib import Path
 from datetime import date
 import importlib.util
@@ -176,7 +177,7 @@ def check_assignment_seven() -> None:
         calls.append((url, payload))
         return local(url, payload)
 
-    for invalid in ("1134", "2347", "123", "１２３４"):
+    for invalid in ("1134", "2347", "123", "１２３４", None, 1234):
         expect_value_error(module.validate_guess, invalid)
     assert module.validate_guess(" 1234 ") == "1234"
     assert module.feedback("1234", "1543") == (1, 2)
@@ -184,10 +185,12 @@ def check_assignment_seven() -> None:
     expect_value_error(client.send_guess, "1234")
     output = []
     assert module.run_game(client, sample_input("1134", "1543", "1234"), output.append)
+    game_id = client.game_id
+    assert game_id
     assert calls == [
         ("https://example.test/game", {}),
-        ("https://example.test/guess", {"game_id": "practice", "guess": "1543"}),
-        ("https://example.test/guess", {"game_id": "practice", "guess": "1234"}),
+        ("https://example.test/guess", {"game_id": game_id, "guess": "1543"}),
+        ("https://example.test/guess", {"game_id": game_id, "guess": "1234"}),
     ]
     assert output[0] == "Use each digit only once." and output[-1] == "You solved it."
     assert not module.run_game(client, sample_input("quit"), output.append)
@@ -207,10 +210,50 @@ def check_assignment_seven() -> None:
         assert req.get_method() == "POST" and req.data is None
 
 
+def check_mastermind_offline() -> None:
+    module = load_module("assignment7_solution")
+    with patch.object(module, "sample", side_effect=[list("1234"), list("5643")]):
+        local = module.offline_post()
+        first = module.MastermindClient("https://example.test", post=local)
+        second = module.MastermindClient("https://example.test", post=local)
+        first_id, second_id = first.start_game(), second.start_game()
+    assert first_id != second_id
+    assert first.send_guess("1234") == {"black": 4, "white": 0}
+    assert second.send_guess("1234") == {"black": 0, "white": 2}
+    assert second.send_guess("5643") == {"black": 4, "white": 0}
+    try:
+        local("https://example.test/guess", {"game_id": "missing", "guess": "1234"})
+    except module.MastermindAPIError as exc:
+        assert "No matching local game" in str(exc)
+    else:
+        raise AssertionError("The local API accepted an unknown game ID")
+
+    answers = iter("".join(digits) for digits in permutations(module.DIGITS, 4))
+    cli = subprocess.run(
+        [sys.executable, "-S", str(SOLUTION_ROOT / "assignment7_solution.py")],
+        input="1134\n" + "\n".join(answers) + "\n",
+        text=True, capture_output=True, timeout=10,
+    )
+    assert cli.returncode == 0 and "You solved it." in cli.stdout, cli.stderr
+    assert "No server is needed." in cli.stdout and "Use each digit only once." in cli.stdout
+
+    with patch.object(module.request, "urlopen", side_effect=AssertionError("Offline game made an HTTP request")):
+        client = module.local_client()
+        client.start_game()
+        assert all(isinstance(count, int) for count in module.read_feedback(client.send_guess("1234")))
+
+    check = subprocess.run(
+        [sys.executable, "-S", str(ROOT / "scripts" / "check_mastermind.py")],
+        text=True, capture_output=True, timeout=10,
+    )
+    assert check.returncode == 0 and "offline check passed" in check.stdout, check.stderr
+
+
 def check_mastermind_http() -> None:
     module = load_module("assignment7_solution")
     play = module.offline_post("1234")
     requests = []
+    game_ids = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -222,7 +265,10 @@ def check_mastermind_http() -> None:
             elif self.path == "/html/guess":
                 status, reply = 200, b"<html>Server maintenance</html>"
             else:
-                status, reply = 200, json.dumps(play(self.path, payload)).encode("utf-8")
+                data = play(self.path, payload)
+                if self.path == "/game":
+                    game_ids.append(data["game_id"])
+                status, reply = 200, json.dumps(data).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(reply)))
@@ -246,8 +292,8 @@ def check_mastermind_http() -> None:
                 assert "Right digit and position: 1; right digit in another position: 2." in cli.stdout
                 assert requests == [
                     ("/game", {}),
-                    ("/guess", {"game_id": "practice", "guess": "1543"}),
-                    ("/guess", {"game_id": "practice", "guess": "1234"}),
+                    ("/guess", {"game_id": game_ids[-1], "guess": "1543"}),
+                    ("/guess", {"game_id": game_ids[-1], "guess": "1234"}),
                 ]
                 play = module.offline_post("5643")
                 requests.clear()
@@ -255,10 +301,10 @@ def check_mastermind_http() -> None:
                     [sys.executable, str(ROOT / "scripts" / "check_mastermind_live.py"), "--base-url", url],
                     text=True, capture_output=True, timeout=15,
                 )
-                assert check.returncode == 0 and "winning guess" in check.stdout, check.stderr
+                assert check.returncode == 0 and "API check passed" in check.stdout, check.stderr
                 assert requests[0] == ("/game", {})
                 assert 3 <= len(requests) <= 7
-                assert requests[-1] == ("/guess", {"game_id": "practice", "guess": "5643"})
+                assert requests[-1] == ("/guess", {"game_id": game_ids[-1], "guess": "5643"})
                 for endpoint, expected in (("/unavailable/guess", "HTTP 503"), ("/html/guess", "did not return JSON")):
                     client = module.MastermindClient(url, guess_path=endpoint)
                     client.start_game()
@@ -275,9 +321,9 @@ def check_mastermind_http() -> None:
 
 def check_mastermind_all_codes() -> None:
     module = load_module("assignment7_solution")
-    spec = importlib.util.spec_from_file_location("check_mastermind_live", ROOT / "scripts" / "check_mastermind_live.py")
+    spec = importlib.util.spec_from_file_location("check_mastermind", ROOT / "scripts" / "check_mastermind.py")
     if spec is None or spec.loader is None:
-        raise RuntimeError("Cannot load the Mastermind live check")
+        raise RuntimeError("Cannot load the Mastermind check")
     live_check = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(live_check)
     for digits in permutations(module.DIGITS, 4):
@@ -286,6 +332,9 @@ def check_mastermind_all_codes() -> None:
 
 
 def main() -> int:
+    parser = ArgumentParser(description="Check the programming answers offline")
+    parser.add_argument("--http", action="store_true", help="Also test Mastermind with a temporary loopback server")
+    args = parser.parse_args()
     checks = [
         check_assignment_one,
         check_assignment_two,
@@ -297,9 +346,12 @@ def main() -> int:
     ]
     for check in checks:
         check()
-    check_mastermind_http()
+    check_mastermind_offline()
     check_mastermind_all_codes()
-    print(f"Checked {len(checks)} solution groups, local Mastermind HTTP, and all 360 secret codes")
+    print(f"Checked {len(checks)} solution groups offline, including all 360 Mastermind codes")
+    if args.http:
+        check_mastermind_http()
+        print("Mastermind HTTP check passed with a temporary local server")
     return 0
 
 

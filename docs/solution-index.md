@@ -11,4 +11,4 @@
 | 7. Mastermind and APIs | [Handout](../HW7.ipynb) | [Script](../solutions/python/assignment7_solution.py) | [Notebook](../solutions/notebooks/assignment7_solution.ipynb) |
 | 8. Data visualization | [Kaggle task](../HW8.txt) |  | [Offline practice](../solutions/notebooks/hw8_practice.ipynb) |
 
-Local Mastermind practice does not contact the course API. The offline visualization exercise is separate from Kaggle's certificate.
+The [Mastermind answer](../solutions/README.md#mastermind-offline) runs without a server or an internet connection. The offline visualization exercise is separate from Kaggle's certificate.
